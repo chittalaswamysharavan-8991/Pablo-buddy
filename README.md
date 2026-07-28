@@ -1,22 +1,24 @@
-# Pablo Pulse
+# Pablo Pulse V0.2 — Capture Integrity Slice
 
-Recovered from Sharva's ChatGPT Library and prepared for iPhone use on 29 July 2026.
+Pablo Pulse is an iPhone-first SharvaOS capture prototype. V0.2 adds explicit classification and destination selection plus one canonical write path.
 
-## Live release capability
+## Supported capture types
 
-- Voice transcription when the browser exposes the Web Speech API, with typed fallback
-- Interpretation into Health, Task, Project, or Status
-- Explicit confirmation before save
-- Local browser/device persistence for the 50 most recent captures
-- Recent-capture review and JSON backup export
-- Installable iPhone PWA with offline app-shell support
+Task, Note, Decision, Daily Log, Idea, Evidence, and Project Update.
 
-## Trust boundary
+## Honest destinations
 
-This release does not write to Notion, ChatGPT, Apple Health, Calendar, Gmail, or any other canonical SharvaOS system. Data remains in the current browser's local storage unless Sharva exports it. Clearing site data removes the local records.
+- **SharvaOS Inbox · Connected** — writes to the existing canonical live Supabase owner for the SharvaOS Live Control Room. The app marks success only after write and read-back values match.
+- **Local Draft · This device** — changes no canonical system.
 
-## Repository layout
+## Integrity behavior
 
-- `public/` — dependency-free production app served by Vercel
-- Original `Pablo_Pulse_Prototype.zip` — preserved in ChatGPT Library with its React/Vite source and QA evidence
-- `docs/RECOVERY_AND_RELEASE.md` — evidence and deployment notes
+- Low-confidence classification requires explicit user selection.
+- Drafts persist locally.
+- Connected saves move through Pending, Verified, or Failed.
+- Retry reuses the same client capture ID for idempotency.
+- The private capture key is installed through a URL fragment or entered on-device. It is never committed to GitHub or sent to Vercel.
+
+## Deliberate boundary
+
+V0.2 writes to the canonical SharvaOS Inbox for triage. It does not directly mutate Notion Water, Tasks, Daily Operations, BuildOS, or other final domain owners.

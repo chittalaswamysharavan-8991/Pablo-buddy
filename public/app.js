@@ -1,91 +1,58 @@
 (() => {
-  "use strict";
-  const STORAGE_KEY = "pablo-pulse-captures-v1";
-  const $ = (id) => document.getElementById(id);
-  const els = {
-    stateDot: $("state-dot"), stateTitle: $("state-title"), stateCopy: $("state-copy"),
-    voice: $("voice-button"), voiceLabel: $("voice-label"), type: $("type-button"),
-    workspaceTitle: $("workspace-title"), historyToggle: $("history-toggle"), historyCount: $("history-count"),
-    draftView: $("draft-view"), category: $("draft-category"), label: $("draft-label"), value: $("draft-value"),
-    edit: $("edit-button"), confirm: $("confirm-button"), editor: $("editor"), input: $("capture-text"), cancel: $("cancel-button"),
-    confirmedView: $("confirmed-view"), confirmedTitle: $("confirmed-title"), confirmedCopy: $("confirmed-copy"), newCapture: $("new-capture"),
-    historyView: $("history-view"), historyList: $("history-list"), emptyHistory: $("empty-history"), exportButton: $("export-button"),
-    trustNote: $("trust-note"), toast: $("toast")
+  'use strict';
+  const V='0.2.0', API='https://vhzzugeeadaijkzrvowx.supabase.co/functions/v1/pablo-pulse-capture';
+  const K={history:'pablo-pulse-captures-v2',draft:'pablo-pulse-draft-v2',key:'pablo-pulse-access-key-v1'};
+  const TYPES={
+    task:{label:'Task',icon:'✓',owner:'OS Tasks after triage',words:['task','remind','finish','complete','call','buy','send','follow up','todo','need to']},
+    note:{label:'Note',icon:'✎',owner:'Knowledge / Inbox after triage',words:['note','remember','reference','info','details','write down']},
+    decision:{label:'Decision',icon:'◆',owner:'Decision record after triage',words:['decision','decided','choose','chosen','selected','approve','approved','reject']},
+    daily_log:{label:'Daily Log',icon:'♡',owner:'Daily Operations after triage',words:['today','woke','sleep','slept','ate','food','water','drank','smoke','mood','energy','health','spent','walked']},
+    idea:{label:'Idea',icon:'✦',owner:'Ideas / Inbox after triage',words:['idea','concept','brainstorm','maybe','could build','what if','possible']},
+    evidence:{label:'Evidence',icon:'◉',owner:'Evidence store after triage',words:['evidence','proof','verified','screenshot','result','test passed','receipt','link']},
+    project_update:{label:'Project Update',icon:'▦',owner:'BuildOS after triage',words:['project','build','deploy','release','commit','bug','blocker','milestone','version','repository']}
   };
-  let draft = { category: "Health", label: "Water", value: "500 ml" };
-  let captures = load();
-  let recognition = null;
-  let listening = false;
-  let toastTimer = 0;
-
-  function load() {
-    try { const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); return Array.isArray(value) ? value.slice(0, 50) : []; }
-    catch { return []; }
-  }
-  function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(captures.slice(0, 50))); }
-  function id() { return crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`; }
-  function showToast(message) {
-    els.toast.textContent = message; els.toast.classList.add("show");
-    clearTimeout(toastTimer); toastTimer = setTimeout(() => els.toast.classList.remove("show"), 2600);
-  }
-  function interpret(text) {
-    const clean = text.trim(); const normalized = clean.toLowerCase();
-    if (/task|finish|remind/.test(normalized)) return { category: "Task", label: "Next action", value: clean || "Untitled task" };
-    if (/project|build|deploy/.test(normalized)) return { category: "Project", label: "Update", value: clean || "Project update" };
-    if (/status|today|mood/.test(normalized)) return { category: "Status", label: "Daily note", value: clean || "Daily update" };
-    return { category: "Health", label: normalized.includes("water") ? "Water" : "Health note", value: normalized.includes("500") ? "500 ml" : clean || "500 ml" };
-  }
-  function applyDraft(next) {
-    draft = next; els.category.textContent = draft.category; els.label.textContent = draft.label; els.value.textContent = draft.value;
-  }
-  function setMode(mode) {
-    els.draftView.hidden = mode !== "draft"; els.editor.hidden = mode !== "edit"; els.confirmedView.hidden = mode !== "confirmed"; els.historyView.hidden = mode !== "history";
-    els.trustNote.hidden = mode === "edit" || mode === "history";
-    els.workspaceTitle.textContent = mode === "history" ? "LOCAL CAPTURE HISTORY" : mode === "confirmed" ? "CONFIRMED CAPTURE" : "PABLO’S INTERPRETED DRAFT";
-    els.historyToggle.setAttribute("aria-expanded", String(mode === "history"));
-    if (mode === "history") renderHistory();
-  }
-  function updateCount() { els.historyCount.textContent = `${captures.length} local ${captures.length === 1 ? "capture" : "captures"}`; }
-  function updateState(title, copy, live = false) { els.stateTitle.textContent = title; els.stateCopy.textContent = copy; els.stateDot.classList.toggle("live", live); }
-  function renderHistory() {
-    els.historyList.replaceChildren(); els.emptyHistory.hidden = captures.length > 0; els.exportButton.disabled = captures.length === 0;
-    captures.slice(0, 10).forEach((capture) => {
-      const li = document.createElement("li"); const box = document.createElement("div"); const strong = document.createElement("strong"); const span = document.createElement("span"); const time = document.createElement("time");
-      strong.textContent = `${capture.category} · ${capture.label}`; span.textContent = capture.value; time.dateTime = capture.savedAt;
-      time.textContent = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(capture.savedAt));
-      box.append(strong, span); li.append(box, time); els.historyList.append(li);
-    });
-  }
-  function beginVoice(event) {
-    event.preventDefault(); if (listening) return; listening = true; els.voice.classList.add("listening"); els.voice.setAttribute("aria-pressed", "true"); els.voiceLabel.textContent = "Release to interpret"; updateState("Pablo is listening", "Speak naturally. Release when you’re done.", true);
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) return;
-    try {
-      recognition = new SpeechRecognition(); recognition.lang = "en-IN"; recognition.interimResults = false; recognition.continuous = false;
-      recognition.onresult = (e) => { const text = e.results?.[0]?.[0]?.transcript || ""; if (text) { els.input.value = text; applyDraft(interpret(text)); setMode("draft"); showToast(`Heard: ${text}`); } };
-      recognition.onerror = () => showToast("Voice transcription was unavailable. Type instead."); recognition.start();
-    } catch { recognition = null; }
-  }
-  function endVoice(event) {
-    event.preventDefault(); if (!listening) return; listening = false; els.voice.classList.remove("listening"); els.voice.setAttribute("aria-pressed", "false"); els.voiceLabel.textContent = "Hold to speak"; updateState("Pablo is ready", "I’ll interpret. You confirm.");
-    try { recognition?.stop(); } catch { /* no-op */ }
-    if (!recognition) { setMode("edit"); els.input.focus(); showToast("Voice transcription is not available here. Type your capture."); }
-  }
-  els.voice.addEventListener("pointerdown", beginVoice); els.voice.addEventListener("pointerup", endVoice); els.voice.addEventListener("pointercancel", endVoice); els.voice.addEventListener("contextmenu", (e) => e.preventDefault());
-  els.type.addEventListener("click", () => { setMode("edit"); els.input.focus(); });
-  els.edit.addEventListener("click", () => { setMode("edit"); els.input.focus(); });
-  els.cancel.addEventListener("click", () => setMode("draft"));
-  els.editor.addEventListener("submit", (e) => { e.preventDefault(); applyDraft(interpret(els.input.value)); setMode("draft"); updateState("Pablo interpreted it", "Review the draft, then confirm."); });
-  els.confirm.addEventListener("click", () => {
-    const record = { ...draft, id: id(), savedAt: new Date().toISOString() }; captures = [record, ...captures].slice(0, 50); save(); updateCount();
-    els.confirmedTitle.textContent = `${draft.category} entry saved`; els.confirmedCopy.textContent = `${draft.label} · ${draft.value}`; setMode("confirmed"); updateState("Saved on this device", "Ready for your next capture.");
-  });
-  els.newCapture.addEventListener("click", () => { els.input.value = "Drank 500 ml water"; applyDraft({ category: "Health", label: "Water", value: "500 ml" }); setMode("draft"); updateState("Pablo is ready", "I’ll interpret. You confirm."); });
-  els.historyToggle.addEventListener("click", () => setMode(els.historyView.hidden ? "history" : "draft"));
-  els.exportButton.addEventListener("click", () => {
-    if (!captures.length) return; const payload = { app: "Pablo Pulse", exportedAt: new Date().toISOString(), storage: "local-device-only", captures };
-    const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" })); const a = document.createElement("a"); a.href = url; a.download = `pablo-pulse-${new Date().toISOString().slice(0, 10)}.json`; a.click(); URL.revokeObjectURL(url);
-  });
-  updateCount(); applyDraft(draft); setMode("draft");
-  if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => undefined));
+  const $=id=>document.getElementById(id), E={
+    dot:$('state-dot'),state:$('state-title'),copy:$('state-copy'),voice:$('voice-button'),voiceLabel:$('voice-label'),typeBtn:$('type-button'),
+    kicker:$('workspace-kicker'),workspace:$('workspace-title'),histBtn:$('history-toggle'),count:$('history-count'),
+    editor:$('editor'),titleIn:$('capture-title'),bodyIn:$('capture-text'),cancel:$('cancel-button'),draft:$('draft-view'),icon:$('draft-icon'),title:$('draft-title'),body:$('draft-body'),edit:$('edit-button'),
+    ambiguous:$('ambiguity-panel'),suggestions:$('suggestion-buttons'),type:$('capture-type'),destination:$('capture-destination'),route:$('route-title'),badge:$('route-badge'),routeCopy:$('route-copy'),owner:$('final-owner'),
+    confirm:$('confirm-button'),confirmLabel:$('confirm-label'),confirmCopy:$('confirm-subcopy'),save:$('save-state'),saveSymbol:$('save-symbol'),saveTitle:$('save-title'),saveCopy:$('save-copy'),evidence:$('save-evidence'),retry:$('retry-button'),newCapture:$('new-capture'),
+    history:$('history-view'),list:$('history-list'),empty:$('empty-history'),export:$('export-button'),pending:$('pending-banner'),panel:$('connection-panel'),connectionLabel:$('connection-label'),keyIn:$('access-key'),saveKey:$('save-key'),removeKey:$('remove-key'),toast:$('toast')
+  };
+  const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key)||'null')??fallback}catch{return fallback}};
+  let history=read(K.history,[]), draft=read(K.draft,null), explicit=!!draft?.typeExplicit, failedId=null, recognition=null, listening=false, toastTimer=0;
+  const uid=()=>crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0,v=c==='x'?r:(r&3)|8;return v.toString(16)});
+  const key=()=>sessionStorage.getItem(K.key)||localStorage.getItem(K.key)||'';
+  const storeKey=v=>{localStorage.setItem(K.key,v);sessionStorage.setItem(K.key,v)};
+  function toast(m){E.toast.textContent=m;E.toast.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>E.toast.classList.remove('show'),2600)}
+  function state(t,c,live=false){E.state.textContent=t;E.copy.textContent=c;E.dot.classList.toggle('live',live)}
+  function persistHistory(){history=history.slice(0,50);localStorage.setItem(K.history,JSON.stringify(history));count()}
+  function upsert(r){const i=history.findIndex(x=>x.clientCaptureId===r.clientCaptureId);i<0?history.unshift(r):history[i]={...history[i],...r};persistHistory()}
+  function persistDraft(){draft?.body?.trim()?localStorage.setItem(K.draft,JSON.stringify({...draft,typeExplicit:explicit})):localStorage.removeItem(K.draft)}
+  function count(){const p=history.filter(x=>['pending','failed'].includes(x.syncStatus)).length;E.count.textContent=`${history.length} ${history.length===1?'capture':'captures'}${p?` · ${p} pending`:''}`}
+  function mode(m){E.editor.hidden=m!=='editor';E.draft.hidden=m!=='draft';E.save.hidden=m!=='save';E.history.hidden=m!=='history';E.histBtn.setAttribute('aria-expanded',String(m==='history'));
+    const labels={editor:['CAPTURE INPUT','Draft stays on this device'],draft:["PABLO’S INTERPRETED DRAFT",'Choose type and destination'],save:['SAVE RECEIPT','Evidence before completion'],history:['CAPTURE HISTORY','Local receipts and pending work'],empty:["PABLO’S INTERPRETED DRAFT",'Nothing is saved yet']};
+    [E.kicker.textContent,E.workspace.textContent]=labels[m]||labels.empty;if(m==='history')renderHistory()}
+  function openEditor(focus=true){E.titleIn.value=draft?.title||'';E.bodyIn.value=draft?.body||'';mode('editor');if(focus)setTimeout(()=>(E.bodyIn.value?E.titleIn:E.bodyIn).focus(),0)}
+  function interpret(title,body){const clean=(`${title} ${body}`).toLowerCase().replace(/[^a-z0-9\s]/g,' ').replace(/\s+/g,' ').trim();const ranked=Object.entries(TYPES).map(([type,meta])=>({type,score:meta.words.reduce((n,w)=>n+(clean.includes(w)?(w.includes(' ')?3:2):0),0)})).sort((a,b)=>b.score-a.score||a.type.localeCompare(b.type));const [a,b]=ranked;return{type:a.score?a.type:'note',suggestions:[a.type,b.type],ambiguous:!a.score||a.score===b.score||a.score-b.score<2,title:title.trim()||body.split(/[.!?\n]/)[0].slice(0,110).trim()||'Untitled capture',body:body.trim(),destination:draft?.destination||'inbox'}}
+  function apply(next){draft={clientCaptureId:draft?.clientCaptureId||uid(),createdAt:draft?.createdAt||new Date().toISOString(),...next};explicit=false;persistDraft();renderDraft();mode('draft')}
+  function renderDraft(){if(!draft)return;const meta=TYPES[draft.type]||TYPES.note;E.icon.textContent=meta.icon;E.title.textContent=draft.title;E.body.textContent=draft.body||'No additional detail';E.type.value=draft.type;E.destination.value=draft.destination;const choose=draft.ambiguous&&!explicit;E.ambiguous.hidden=!choose;E.suggestions.replaceChildren();if(choose)draft.suggestions.forEach(type=>{const b=document.createElement('button');b.type='button';b.dataset.type=type;b.textContent=TYPES[type].label;E.suggestions.append(b)});route();E.confirm.disabled=!draft.body.trim()||choose}
+  function route(){if(!draft)return;const connected=draft.destination==='inbox';E.route.textContent=connected?'SharvaOS Inbox':'Local Draft';E.badge.textContent=connected?'CONNECTED':'LOCAL ONLY';E.badge.className=`route-badge ${connected?'connected':'local'}`;E.routeCopy.textContent=connected?'Canonical live ingress in Supabase. Final domain routing happens after triage.':'Saved only in this browser. No canonical system is changed.';E.owner.textContent=connected?`Suggested final owner: ${TYPES[draft.type].owner}`:'Final owner: Not assigned';E.confirmLabel.textContent=connected?'Confirm & verify save':'Confirm local draft';E.confirmCopy.textContent=connected?'Writes, reads back, then marks Verified':'No network or canonical write'}
+  function renderHistory(){E.list.replaceChildren();E.empty.hidden=history.length>0;E.export.disabled=!history.length;const p=history.filter(x=>['pending','failed'].includes(x.syncStatus)).length;E.pending.hidden=!p;E.pending.textContent=p?`${p} capture${p===1?'':'s'} need${p===1?'s':''} attention. Drafts remain on this device.`:'';history.slice(0,20).forEach(x=>{const li=document.createElement('li'),main=document.createElement('div'),side=document.createElement('div'),t=document.createElement('strong'),s=document.createElement('span'),pill=document.createElement('span'),time=document.createElement('time');main.className='history-main';side.className='history-side';t.textContent=`${TYPES[x.captureType]?.label||x.captureType} · ${x.title}`;s.textContent=x.destination==='inbox'?'SharvaOS Inbox':'Local Draft';pill.className=`status-pill ${x.syncStatus}`;pill.textContent=x.syncStatus.replace('_',' ');time.dateTime=x.verifiedAt||x.savedAt;time.textContent=new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}).format(new Date(time.dateTime));main.append(t,s);side.append(pill,time);li.append(main,side);E.list.append(li)})}
+  async function api(payload,k=key()){const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json','x-pablo-pulse-key':k},body:JSON.stringify(payload)});let d={};try{d=await r.json()}catch{}if(!r.ok){const e=new Error(d.error||`Request failed (${r.status})`);e.status=r.status;throw e}return d}
+  async function checkConnection(quiet=false){if(!key()){E.panel.classList.remove('connected');E.connectionLabel.textContent='Connect this device for verified saves';return false}E.connectionLabel.textContent='Checking private capture key…';try{const d=await api({action:'check'}),ok=!!d.authorized;E.panel.classList.toggle('connected',ok);E.connectionLabel.textContent=ok?'SharvaOS Inbox connection ready':'Capture key was rejected';if(ok&&!quiet)toast('Device connected to SharvaOS Inbox');return ok}catch(e){E.panel.classList.remove('connected');E.connectionLabel.textContent=e.status===401?'Capture key was rejected':'Connection check unavailable';if(!quiet)toast(e.message);return false}}
+  function saveState(kind,title,copy,evidence=''){mode('save');E.save.className=`save-state ${kind}`;E.saveSymbol.textContent=kind==='verified'?'✓':kind==='failed'?'!':'…';E.saveTitle.textContent=title;E.saveCopy.textContent=copy;E.evidence.textContent=evidence;E.retry.hidden=kind!=='failed'}
+  async function saveConnected(record){failedId=null;saveState('pending','Writing to SharvaOS Inbox','The local draft is preserved while persistence and read-back are checked.');state('Pablo is verifying','Write first. Read back second. Complete only if both match.',true);upsert({...record,syncStatus:'pending'});try{const d=await api({action:'capture',client_capture_id:record.clientCaptureId,capture_type:record.captureType,title:record.title,body:record.body,occurred_at:record.occurredAt});if(!d.persisted||!d.verified||!d.receipt?.inbox_item_id)throw new Error('The write did not return a verified receipt.');upsert({...record,syncStatus:'verified',verifiedAt:new Date().toISOString(),inboxItemId:d.receipt.inbox_item_id,canonicalOwner:d.evidence?.canonical_owner});localStorage.removeItem(K.draft);draft=null;explicit=false;saveState('verified','Saved and read back',`${TYPES[record.captureType].label} reached SharvaOS Inbox and stored values matched this draft.`,`Evidence: ${d.receipt.inbox_item_id} · ${d.evidence.method} · ${d.evidence.canonical_owner}`);state('Verified capture','Canonical write and read-back match.')}catch(e){failedId=record.clientCaptureId;upsert({...record,syncStatus:'failed',error:e.message});saveState('failed','Canonical save not verified','The draft remains on this device. Retry reuses the same capture ID to prevent duplicates.',e.message);state('Save needs attention','Nothing is being called complete. Retry when connection is available.')}}
+  function saveLocal(record){upsert({...record,syncStatus:'local_saved',verifiedAt:new Date().toISOString()});localStorage.removeItem(K.draft);draft=null;explicit=false;saveState('verified','Saved locally','Stored only in this browser. No SharvaOS system was changed.',`Local receipt: ${record.clientCaptureId}`);state('Local draft saved','Not synced to a canonical destination.')}
+  async function confirm(){if(!draft?.body?.trim())return;if(draft.ambiguous&&!explicit)return toast('Choose the capture type before saving.');const record={clientCaptureId:draft.clientCaptureId,captureType:draft.type,destination:draft.destination,title:draft.title,body:draft.body,occurredAt:new Date().toISOString(),savedAt:new Date().toISOString()};if(record.destination==='local')return saveLocal(record);if(!key()){E.panel.open=true;E.keyIn.focus();return toast('Connect this device before a canonical save.')}await saveConnected(record)}
+  function reset(){draft=null;explicit=false;failedId=null;localStorage.removeItem(K.draft);E.titleIn.value='';E.bodyIn.value='';mode('empty');state('Pablo is ready','Capture first. Choose the truth path. Then confirm.')}
+  function beginVoice(ev){ev.preventDefault();if(listening)return;listening=true;E.voice.classList.add('listening');E.voice.setAttribute('aria-pressed','true');E.voiceLabel.textContent='Release to interpret';state('Pablo is listening','Speak naturally. Release when you’re done.',true);const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R)return;try{recognition=new R();recognition.lang='en-IN';recognition.interimResults=false;recognition.continuous=false;recognition.onresult=e=>{const text=e.results?.[0]?.[0]?.transcript?.trim()||'';if(text){apply(interpret('',text));toast(`Heard: ${text}`)}};recognition.onerror=()=>{openEditor();toast('Voice transcription failed. Typed fallback is ready.')};recognition.start()}catch{recognition=null}}
+  function endVoice(ev){ev.preventDefault();if(!listening)return;listening=false;E.voice.classList.remove('listening');E.voice.setAttribute('aria-pressed','false');E.voiceLabel.textContent='Hold to speak';state('Pablo is ready','Review type and destination before saving.');try{recognition?.stop()}catch{}if(!recognition){openEditor();toast('Voice transcription is unavailable here. Type instead.')}}
+  function setup(){const m=location.hash.match(/(?:^#|[&#])setup=([^&]+)/);if(!m)return false;try{const k=decodeURIComponent(m[1]);if(k){storeKey(k);history.replaceState(null,'',`${location.pathname}${location.search}`);return true}}catch{}return false}
+  E.voice.addEventListener('pointerdown',beginVoice);E.voice.addEventListener('pointerup',endVoice);E.voice.addEventListener('pointercancel',endVoice);E.voice.addEventListener('contextmenu',e=>e.preventDefault());E.typeBtn.onclick=()=>openEditor();E.edit.onclick=()=>openEditor();E.cancel.onclick=()=>mode(draft?'draft':'empty');
+  E.editor.onsubmit=e=>{e.preventDefault();const body=E.bodyIn.value.trim();if(!body){toast('Add capture text first.');return E.bodyIn.focus()}apply(interpret(E.titleIn.value,body));state('Pablo interpreted it','You choose the type and destination. Then confirm.')};
+  E.type.onchange=()=>{if(!draft)return;draft.type=E.type.value;draft.ambiguous=false;explicit=true;persistDraft();renderDraft()};E.suggestions.onclick=e=>{const b=e.target.closest('[data-type]');if(!b||!draft)return;draft.type=b.dataset.type;draft.ambiguous=false;explicit=true;persistDraft();renderDraft()};E.destination.onchange=()=>{if(draft){draft.destination=E.destination.value;persistDraft();route()}};E.confirm.onclick=confirm;E.newCapture.onclick=reset;E.retry.onclick=async()=>{const r=history.find(x=>x.clientCaptureId===failedId);if(r)await saveConnected(r)};E.histBtn.onclick=()=>mode(E.history.hidden?'history':draft?'draft':'empty');
+  E.export.onclick=()=>{if(!history.length)return;const url=URL.createObjectURL(new Blob([JSON.stringify({app:'Pablo Pulse',version:V,exportedAt:new Date().toISOString(),captures:history},null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=`pablo-pulse-v02-${new Date().toISOString().slice(0,10)}.json`;a.click();URL.revokeObjectURL(url)};
+  E.saveKey.onclick=async()=>{const k=E.keyIn.value.trim();if(!k)return toast('Paste the capture key first.');storeKey(k);E.keyIn.value='';await checkConnection()};E.removeKey.onclick=()=>{localStorage.removeItem(K.key);sessionStorage.removeItem(K.key);E.panel.classList.remove('connected');E.connectionLabel.textContent='Connect this device for verified saves';toast('Capture key removed from this device.')};
+  count();if(draft?.body){explicit=!!draft.typeExplicit;renderDraft();mode('draft');state('Draft restored','Nothing was lost. Review type and destination.')}else mode('empty');checkConnection(!setup());if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
 })();

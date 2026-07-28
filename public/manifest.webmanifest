@@ -1,7 +1,7 @@
 {
   "name": "Pablo Pulse",
   "short_name": "Pulse",
-  "description": "An iPhone-first local capture prototype for SharvaOS.",
+  "description": "Capture with explicit type, destination, and verified SharvaOS Inbox persistence.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#050a22",

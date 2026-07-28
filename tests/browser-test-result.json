@@ -1,0 +1,15 @@
+{
+  "status": "PASS",
+  "checks": [
+    {"name":"no horizontal overflow","ok":true},
+    {"name":"ambiguity visible","ok":true},
+    {"name":"confirm blocked","ok":true},
+    {"name":"explicit task selected","ok":true},
+    {"name":"destination visible","ok":true},
+    {"name":"verified receipt","ok":true},
+    {"name":"canonical call made","ok":true},
+    {"name":"local save","ok":true},
+    {"name":"retry same id","ok":true}
+  ],
+  "calls": 4
+}
