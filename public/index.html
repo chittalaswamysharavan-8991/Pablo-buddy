@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#050a22" />
+  <meta name="description" content="Pablo Pulse — an iPhone-first local capture prototype for SharvaOS." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Pablo Pulse" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/icons/icon.svg" />
+  <link rel="icon" href="/icons/icon.svg" />
+  <link rel="stylesheet" href="/styles.css" />
+  <title>Pablo Pulse</title>
+</head>
+<body>
+  <main class="app" aria-label="Pablo Pulse capture app">
+    <header class="brand">
+      <div class="wave" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+      <h1>Pablo Pulse</h1>
+      <p>for SharvaOS</p>
+      <i aria-hidden="true"></i>
+    </header>
+
+    <section class="companion" aria-live="polite">
+      <div><b id="state-dot"></b><span id="state-title">Pablo is ready</span></div>
+      <p id="state-copy">I’ll interpret. You confirm.</p>
+    </section>
+
+    <section class="capture">
+      <h2>What should I remember?</h2>
+      <button id="voice-button" class="voice-button" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0M12 17v4m-3 0h6" /></svg>
+        <span id="voice-label">Hold to speak</span>
+      </button>
+      <button id="type-button" class="type-button" type="button">
+        <span aria-hidden="true">⌨</span> Type instead
+      </button>
+    </section>
+
+    <section class="workspace">
+      <div class="rule"></div>
+      <div class="workspace-head">
+        <p id="workspace-title">PABLO’S INTERPRETED DRAFT</p>
+        <button id="history-toggle" type="button" aria-expanded="false">↶ <span id="history-count">0 local captures</span></button>
+      </div>
+
+      <div id="draft-view" class="draft-view">
+        <span class="draft-icon" aria-hidden="true">♡</span>
+        <div class="draft-copy">
+          <strong id="draft-category">Health</strong><em>·</em><strong id="draft-label">Water</strong><em>·</em><strong id="draft-value">500 ml</strong>
+        </div>
+        <button id="edit-button" class="text-action edit" type="button">Edit</button>
+        <i></i>
+        <button id="confirm-button" class="text-action confirm" type="button">Confirm</button>
+      </div>
+
+      <form id="editor" class="editor" hidden>
+        <label for="capture-text">Edit what Pablo should interpret</label>
+        <textarea id="capture-text" rows="3" placeholder="Type a task, health log, project update, or daily status">Drank 500 ml water</textarea>
+        <div>
+          <button id="cancel-button" type="button">Cancel</button>
+          <button class="primary" type="submit">Interpret</button>
+        </div>
+      </form>
+
+      <div id="confirmed-view" class="confirmed-view" hidden>
+        <span class="check" aria-hidden="true">✓</span>
+        <div><strong id="confirmed-title">Health entry saved</strong><span id="confirmed-copy">Water · 500 ml</span><small>Stored locally on this device</small></div>
+        <button id="new-capture" type="button">New capture</button>
+      </div>
+
+      <div id="history-view" class="history-view" hidden>
+        <ol id="history-list"></ol>
+        <p id="empty-history">No confirmed captures yet.</p>
+        <button id="export-button" type="button">⇩ Export JSON backup</button>
+      </div>
+
+      <p id="trust-note" class="trust-note">Pablo interprets your entry. You confirm before it is saved on this device.</p>
+    </section>
+
+    <footer>
+      <span>Local prototype · no Notion or SharvaOS sync</span>
+      <span>On iPhone: Safari → Share → Add to Home Screen</span>
+    </footer>
+  </main>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script src="/app.js" defer></script>
+</body>
+</html>

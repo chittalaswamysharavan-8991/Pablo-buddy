@@ -1,0 +1,11 @@
+{
+  "name": "Pablo Pulse",
+  "short_name": "Pulse",
+  "description": "An iPhone-first local capture prototype for SharvaOS.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#050a22",
+  "theme_color": "#050a22",
+  "orientation": "portrait",
+  "icons": [{"src":"/icons/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
+}
